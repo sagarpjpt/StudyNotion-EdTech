@@ -1,3 +1,4 @@
+const { isObjectIdOrHexString } = require("mongoose");
 const Course = require("../models/Course");
 const User = require("../models/User");
 const RatingAndReview = require("../models/RatingAndReview");
@@ -5,59 +6,31 @@ const RatingAndReview = require("../models/RatingAndReview");
 // createRatingAndReview
 exports.createRatingAndReview = async (req, res) => {
   try {
-    // fetch courseId, userId, rating, review from req body
-    const { courseId, userId, rating, review } = req.body;
-
-    // validation: check presence (allow rating = 0 but forbid null/undefined)
-    if (!courseId || !userId || review === undefined || review === null || review === "") {
-      return res.status(400).json({
-        success: false,
-        message: "courseId, userId and review are required"
-      });
+    const userId = req.user.userId;
+    const { courseId, rating, review } = req.body ?? {};
+    if (!isObjectIdOrHexString(userId)) {
+      return res.status(401).json({ success: false, message: "Invalid student session" });
+    }
+    if (!isObjectIdOrHexString(courseId) || typeof review !== "string" || !review.trim()) {
+      return res.status(400).json({ success: false, message: "A valid course and a review are required" });
     }
 
-    if (rating === undefined || rating === null) {
-      return res.status(400).json({
-        success: false,
-        message: "rating is required"
-      });
+    const parsedRating = typeof rating === "string" && rating.trim() ? Number(rating) : rating;
+    if (!Number.isFinite(parsedRating) || parsedRating < 0 || parsedRating > 5) {
+      return res.status(400).json({ success: false, message: "Rating must be a number between 0 and 5" });
     }
 
-    // rating range check (optional, adjust min/max as you want)
-    const parsedRating = Number(rating);
-    if (isNaN(parsedRating) || parsedRating < 0 || parsedRating > 5) {
-      return res.status(400).json({
-        success: false,
-        message: "rating must be a number between 0 and 5"
-      });
+    if (!await User.exists({ _id: userId, accountType: "Student" })) {
+      return res.status(403).json({ success: false, message: "Student account required" });
     }
 
-    // valid courseId
-    const course = await Course.findById(courseId);
-    if (!course) {
-      return res.status(404).json({
-        success: false,
-        message: "Course not found"
-      });
-    }
-
-    // valid userId
-    const user = await User.findById(userId);
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: "User not found"
-      });
-    }
-
-    // check if user is enrolled in the course
-    // handle ObjectId vs string by converting toString()
-    const enrolledIds = (course.studentsEnrolled || []).map((id) => id.toString());
-    if (!enrolledIds.includes(userId.toString())) {
-      return res.status(403).json({
-        success: false,
-        message: "User is not enrolled in the course"
-      });
+    const enrollment = await Course.exists({
+      _id: courseId,
+      status: "Published",
+      studentsEnrolled: userId,
+    });
+    if (!enrollment) {
+      return res.status(404).json({ success: false, message: "Course unavailable for review" });
     }
 
     // check if user has already given review for the course
@@ -76,7 +49,7 @@ exports.createRatingAndReview = async (req, res) => {
     const newRatingAndReview = await RatingAndReview.create({
       user: userId,
       rating: parsedRating,
-      review,
+      review: review.trim(),
       course: courseId
     });
 
@@ -96,7 +69,7 @@ exports.createRatingAndReview = async (req, res) => {
     console.error("Error in createRatingAndReview:", error);
     return res.status(500).json({
       success: false,
-      message: "Internal Server Error: " + (error.message || "unknown")
+      message: "Could not submit the review"
     });
   }
 };
