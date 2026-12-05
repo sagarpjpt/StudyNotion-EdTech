@@ -439,16 +439,18 @@ exports.deleteCourse = async (req, res) => {
 
 // get student enrolled courses
 exports.getStudentEnrolledCourses = async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
   try {
     const userId = req.user.userId;
 
-    // Fetch user & enrolled courses with deep population
+    // The dashboard needs the outline for duration, progress, and lesson links.
     const student = await User.findById(userId)
       .populate({
         path: "courses",
+        match: { status: "Published", studentsEnrolled: userId },
         populate: {
           path: "courseContent",
-          populate: { path: "subSection" },
+          populate: { path: "subSection", select: "title timeDuration" },
         },
       })
       .exec();
