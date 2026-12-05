@@ -1,4 +1,5 @@
 import { useSelector } from "react-redux";
+import { toast } from "react-hot-toast";
 import IconBtn from "../../../common/IconBtn";
 import checkLogin from "../../../../services/checkLogin";
 import { apiConnector } from "../../../../services/apiConnector";
@@ -7,7 +8,6 @@ import { openRazorpayCheckout } from "../../../../services/payment";
 import { useNavigate } from "react-router-dom";
 
 export default function RenderTotalAmount({ total }) {
-  const { user } = useSelector((state) => state.profile);
   const { cartItems } = useSelector((state) => state.cart);
   const navigate = useNavigate()
 
@@ -17,13 +17,13 @@ export default function RenderTotalAmount({ total }) {
 
     const courseIds = cartItems.map((c) => c._id);
 
-    const res = await apiConnector('POST', payment.CAPTURE, {
-      courseIds,
-      userId: loggedUser.userId,
-    });
-
-    if (res.data.success) {
-      openRazorpayCheckout(res.data, loggedUser, navigate);
+    try {
+      const res = await apiConnector("POST", payment.CAPTURE, { courseIds });
+      if (res.data.success) {
+        openRazorpayCheckout(res.data, loggedUser, navigate);
+      }
+    } catch (error) {
+      toast.error(error?.response?.data?.message || "Could not start checkout.");
     }
   };
 

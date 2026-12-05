@@ -1,13 +1,9 @@
 const express = require("express");
 const router = express.Router();
-const bodyParser = require("body-parser");
 
 const { capturePayment } = require("../controllers/Payments");
+const { auth, isStudent } = require("../middlewares/auth");
 
-// create order
-router.post("/capturepayment", capturePayment);
-
-// webhook or verifySignature
-// router.post("/webhook", bodyParser.raw({ type: "application/json" }), verifySignature);
+router.post("/capturepayment", auth, isStudent, capturePayment);
 
 module.exports = router;
