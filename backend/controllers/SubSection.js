@@ -1,3 +1,5 @@
+const { isObjectIdOrHexString } = require("mongoose");
+const Course = require("../models/Course");
 const SubSection = require("../models/SubSection");
 const Section = require("../models/Section");
 const { uploadVideoToCloudinary } = require("../utils/videoUploader");
@@ -149,8 +151,23 @@ exports.updateSubSection = async (req, res) => {
 // mark lec completed
 exports.markLectureCompleted = async (req, res) => {
   try {
-    const { courseId, lectureId } = req.body;
+    const { courseId, lectureId } = req.body ?? {};
     const userId = req.user.userId;
+
+    if (![courseId, lectureId, userId].every(isObjectIdOrHexString)) {
+      return res.status(400).json({ success: false, message: "Invalid course or lesson reference" });
+    }
+
+    const course = await Course.findOne({
+      _id: courseId,
+      status: "Published",
+      studentsEnrolled: userId,
+    }).select("courseContent").lean();
+
+    if (!course || !await Section.exists({ _id: { $in: course.courseContent }, subSection: lectureId }) ||
+        !await SubSection.exists({ _id: lectureId })) {
+      return res.status(404).json({ success: false, message: "Lesson unavailable" });
+    }
 
     let progress = await CourseProgress.findOne({ userId, courseId });
 
@@ -174,6 +191,7 @@ exports.markLectureCompleted = async (req, res) => {
       completedVideos: progress.completedVideos,
     });
   } catch (error) {
-    return res.status(500).json({ success: false, error: error.message });
+    console.error("Could not record lesson completion", error);
+    return res.status(500).json({ success: false, message: "Could not record lesson completion" });
   }
 };
