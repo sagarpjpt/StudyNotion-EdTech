@@ -23,7 +23,7 @@ export default function EditCourse() {
       try {
         const response = await apiConnector(
           "GET",
-          courses.GET_COURSE_DETAILS + courseId
+          courses.GET_EDITABLE_COURSE(courseId)
         );
 
         if (response?.data?.success) {

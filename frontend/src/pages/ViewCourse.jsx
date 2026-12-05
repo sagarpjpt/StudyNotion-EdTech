@@ -28,7 +28,7 @@ export default function ViewCourse() {
       try {
         const response = await apiConnector(
           "GET",
-          courses.GET_COURSE_DETAILS + courseId
+          courses.GET_LEARNING_COURSE(courseId)
         );
 
         const response2 = await apiConnector(
