@@ -13,6 +13,7 @@ const profileRoutes = require("./routes/profileRoutes");
 const courseRoutes = require("./routes/courseRoutes");
 const paymentRoutes = require("./routes/paymentRoutes");
 const contactUsRoute = require("./routes/contact");
+const { createLessonTutorRouter } = require("./routes/lessonTutorRoutes");
 
 // configure dotenv
 dotenv.config();
@@ -54,6 +55,7 @@ app.use("/api/v1/profiles", profileRoutes);
 app.use("/api/v1/courses", courseRoutes);
 app.use("/api/v1/reach", contactUsRoute);
 app.use("/api/v1/payments", paymentRoutes);
+app.use("/api/v1/lesson-tutor", createLessonTutorRouter());
 
 // Connect to MongoDB
 connectDB();

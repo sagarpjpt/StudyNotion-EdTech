@@ -1,0 +1,10 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:12.000
+Imagine a customer pays for a course. The server records the payment, but the response gets lost. The client tries again. Without a way to recognize the same operation, the server could record it twice.
+
+00:00:12.000 --> 00:00:25.000
+The client creates an idempotency key before the first attempt. It sends the same key on retries of that operation. The server can use the key to recognize the original request and return its saved result.
+
+00:00:25.000 --> 00:00:39.000
+Two retries can arrive together. For an effect inside one database, claim the key using a unique constraint and commit that claim with the effect and stored result in one transaction. Reject the same key with a changed request.

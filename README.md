@@ -39,68 +39,51 @@ StudyNotion is designed to provide a simple and effective learning experience. U
 - JWT authentication
 - Bcrypt for password hashing
 
-## Installation
+## Run the public lesson
 
-Clone the repository:
-
-```bash
-git clone https://github.com/your-username/studynotion.git
-```
-
-Navigate to the project folder:
+Use Node.js 22.12 or newer. The public preview uses an original video, captions, and prepared questions. It needs no account, database, or AI key.
 
 ```bash
-cd studynotion
+git clone https://github.com/sagarpjpt/StudyNotion-EdTech.git
+cd StudyNotion-EdTech
+npm ci --prefix frontend
+npm run dev --prefix frontend
 ```
 
-Install frontend dependencies:
+Open [the sample lesson](http://localhost:5173/demo/lesson). Pick a question, then click its citation to seek in the video. If you host the frontend as a static site, serve the SPA entry point for direct visits to `/demo/lesson`.
+
+## Run the full platform
+
+Copy `backend/.env.example` to `backend/.env` and `frontend/.env.example` to `frontend/.env`. Start MongoDB and fill the server credentials for the flows you want to test. The existing server initializes Razorpay during startup, so use Razorpay test credentials for local development. Configure Cloudinary for uploads and SMTP for email flows. Keep all private keys on the server.
 
 ```bash
-cd frontend
-npm install
+npm ci --prefix backend
+npm run dev --prefix backend
+npm run dev --prefix frontend
 ```
 
-Install backend dependencies:
+`MONGODB_URL` supports a local or hosted MongoDB deployment. Existing deployments that use the separate MongoDB username, password, and database variables can keep those settings.
 
-```bash
-cd backend
-npm install
-```
+## Enable the live lesson tutor
 
-## Running the Project
-
-Start the backend server:
+Set `OPENAI_API_KEY` on the backend. The default is `gpt-4.1-mini`. An operator imports the instructor-reviewed transcript for the exact recording from the backend directory.
 
 ```bash
 cd backend
-npm run dev
+node scripts/import-lesson-transcript.js <lesson-id> <reviewed-transcript.json>
 ```
 
-Start the frontend:
+A transcript is a JSON array of up to 300 entries, in increasing timestamp order. Each entry has an integer `startSeconds` and a `text` string with up to 1,800 characters. Split long sections into short passages. Re-import after replacing the recording. Use materials you have permission to send to an AI provider.
+
+The tutor appears inside a published lesson for enrolled students when both the transcript and the provider key are present. The public preview stays keyless. Free-form questions and relevant excerpts go to the OpenAI Responses API with response storage disabled. The server resolves cited timestamps from the transcript and rejects unsupported references and altered quotes. Review answer quality on your own course before enabling the tutor in a pilot.
+
+The starter budget limits are process-local. They cap model requests at 20 per student and 200 per hour across the process, with five at once. Use a shared quota and provider budget controls before scaling beyond one server.
+
+## Checks
 
 ```bash
-cd frontend
-npm run dev
-```
-
-## Environment Variables
-
-Create a `.env` file in the backend folder and add the following variables:
-
-```
-MONGODB_URL=
-JWT_SECRET=
-RAZORPAY_KEY_ID=
-RAZORPAY_KEY_SECRET=
-CLOUDINARY_CLOUD_NAME=
-CLOUDINARY_API_KEY=
-CLOUDINARY_API_SECRET=
-```
-
-Create a `.env` file in the frontend (if needed):
-
-```
-VITE_BACKEND_URL=
+npm test --prefix backend
+npm run build --prefix frontend
 ```
 
 ## API Endpoints

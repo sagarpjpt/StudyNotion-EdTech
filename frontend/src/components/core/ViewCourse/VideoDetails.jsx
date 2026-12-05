@@ -5,6 +5,7 @@ import Plyr from "plyr-react";
 import "plyr-react/plyr.css";
 import { apiConnector } from "../../../services/apiConnector";
 import { course_sections } from "../../../services/apis";
+import LessonTutor from "../LessonTutor/LessonTutor.jsx";
 import IconBtn from "../../common/IconBtn";
 import { updateCompletedLectures } from "../../../redux/slices/viewCourseSlice";
 import { BsChevronDown } from "react-icons/bs";
@@ -271,6 +272,22 @@ export default function VideoDetails() {
       <p className="text-sm md:text-base text-richblack-300 pb-6">
         {videoData?.description}
       </p>
+
+      {videoData?._id === subSectionId && (
+        <LessonTutor
+          key={`${courseId}/${sectionId}/${subSectionId}`}
+          courseId={courseId}
+          sectionId={sectionId}
+          lessonId={subSectionId}
+          onSeek={(seconds) => {
+            const player = playerRef.current?.plyr;
+            if (player?.ready) {
+              setVideoEnded(false);
+              player.currentTime = seconds;
+            }
+          }}
+        />
+      )}
 
       {/* ------------------ MOBILE SECTIONS ACCORDION ------------------ */}
       <MobileSectionAccordion
