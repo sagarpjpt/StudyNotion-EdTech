@@ -42,6 +42,14 @@ function createInstructorTranscriptRouter() {
 
   router.put(PATH, auth, isInstructor, requireOwnedLesson, async (req, res) => {
     const { lessonId } = req.params;
+    if (typeof req.body?.reviewedVideoUrl !== "string" || !req.body.reviewedVideoUrl) {
+      return res.status(400).json({ message: "Reload the course before approving this transcript." });
+    }
+    if (req.body.reviewedVideoUrl !== res.locals.videoUrl) {
+      return res.status(409).json({
+        message: "The lesson video changed. Copy your draft, reload the course, and review the new recording before approving.",
+      });
+    }
     let source;
     try {
       source = await prepareTranscript(lessonId, res.locals.videoUrl, req.body?.passages);

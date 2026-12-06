@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { apiConnector } from "../../../../../services/apiConnector";
 
-export default function LessonTranscriptEditor({ courseId, sectionId, lessonId }) {
+export default function LessonTranscriptEditor({ courseId, sectionId, lessonId, reviewedVideoUrl }) {
   const fieldId = useId();
   const endpoint = `${import.meta.env.VITE_BACKEND_URL}/api/v1/instructor-transcripts/${courseId}/sections/${sectionId}/lessons/${lessonId}`;
   const [draft, setDraft] = useState("");
@@ -41,7 +41,7 @@ export default function LessonTranscriptEditor({ courseId, sectionId, lessonId }
     setError("");
     setNotice("");
     try {
-      const { data } = await apiConnector("PUT", endpoint, { passages });
+      const { data } = await apiConnector("PUT", endpoint, { passages, reviewedVideoUrl });
       setDraft(JSON.stringify(data.passages, null, 2));
       setSaved(true);
       setNotice("Transcript approved for the lesson tutor.");
@@ -72,7 +72,7 @@ export default function LessonTranscriptEditor({ courseId, sectionId, lessonId }
       <label htmlFor={fieldId} className="block font-medium text-richblack-5">Tutor transcript</label>
       <p id={`${fieldId}-help`} className="text-sm text-richblack-100">
         Paste a JSON array with a whole-second <code>startSeconds</code> and <code>text</code> for each passage.
-        Review the text and timestamps against the current recording before approving.
+        Review the text and timestamps against the saved recording before approving. Save any replacement video first.
       </p>
       {loaded && (
         <>
@@ -88,7 +88,7 @@ export default function LessonTranscriptEditor({ courseId, sectionId, lessonId }
             className="block w-full rounded-md border border-richblack-500 bg-richblack-700 p-3 font-mono text-sm text-richblack-5"
           />
           <div className="flex flex-wrap items-center gap-3">
-            <button type="button" onClick={approve} disabled={busy || !draft.trim()}
+            <button type="button" onClick={approve} disabled={busy || !reviewedVideoUrl || !draft.trim()}
               className="rounded-md bg-yellow-50 px-4 py-2 font-medium text-richblack-900 disabled:opacity-50">
               Approve for tutor
             </button>
