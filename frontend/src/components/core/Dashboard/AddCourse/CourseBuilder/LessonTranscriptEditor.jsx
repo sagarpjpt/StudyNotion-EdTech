@@ -15,8 +15,11 @@ export default function LessonTranscriptEditor({ courseId, sectionId, lessonId }
     let active = true;
     apiConnector("GET", endpoint).then(({ data }) => {
       if (!active) return;
-      setApproved(data.passages.length > 0);
+      setApproved(data.approvedForCurrentVideo);
       setDraft(data.passages.length ? JSON.stringify(data.passages, null, 2) : "");
+      if (data.passages.length && !data.approvedForCurrentVideo) {
+        setNotice("This transcript belongs to an earlier recording. Review and approve it for the current video.");
+      }
       setLoaded(true);
     }).catch((err) => {
       if (active) setError(err.response?.data?.message || "Could not load the transcript.");
@@ -40,7 +43,7 @@ export default function LessonTranscriptEditor({ courseId, sectionId, lessonId }
     try {
       const { data } = await apiConnector("PUT", endpoint, { passages });
       setDraft(JSON.stringify(data.passages, null, 2));
-      setApproved(true);
+      setApproved(data.approvedForCurrentVideo);
       setNotice("Transcript approved for the lesson tutor.");
     } catch (err) {
       setError(err.response?.data?.message || "Could not approve the transcript.");

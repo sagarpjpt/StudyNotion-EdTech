@@ -52,18 +52,28 @@ const lessonId = "333333333333333333333333";
 const studentId = "444444444444444444444444";
 const strangerId = "555555555555555555555555";
 const otherLessonId = "666666666666666666666666";
+const videoUrl = "https://cdn.example/current-lesson.mp4";
 let server;
 let origin;
 let providerCalls = 0;
+let transcriptVideoUrl = videoUrl;
 const previousEnv = {};
 const config = { JWT_SECRET: "test-only", OPENAI_API_KEY: "test-only" };
 const router = createLessonTutorRouter({
   course: { exists: async (filter) => filter._id === courseId && filter.courseContent === sectionId
       && filter.status === "Published" && filter.studentsEnrolled === studentId },
   section: { exists: async (filter) => filter._id === sectionId && filter.subSection === lessonId },
+  lesson: {
+    findOne: (filter, select) => ({
+      lean: async () => filter._id === lessonId && select === "videoUrl" ? { videoUrl } : null,
+    }),
+  },
   transcript: {
-    exists: async (filter) => filter.lessonId === lessonId,
-    findOne: () => ({ lean: async () => ({ passages: transcript }) }),
+    exists: async (filter) => filter.lessonId === lessonId && filter.sourceVideoUrl === transcriptVideoUrl,
+    findOne: (filter) => ({
+      lean: async () => filter.lessonId === lessonId && filter.sourceVideoUrl === transcriptVideoUrl
+        ? { passages: transcript } : null,
+    }),
   },
   generate: async () => {
     providerCalls += 1;
@@ -116,6 +126,15 @@ test("anonymous, nonstudent, unenrolled, and unrelated-lesson requests cannot ca
     await response.json();
   }
   assert.equal(providerCalls, 0);
+});
+
+test("a transcript for a replaced recording cannot call the provider", async () => {
+  transcriptVideoUrl = "https://cdn.example/old-lesson.mp4";
+  assert.deepEqual(await (await call({ user: studentId })).json(), { ready: false });
+  const response = await call({ user: studentId, question: "How should I retry?" });
+  assert.equal(response.status, 404);
+  assert.equal(providerCalls, 0);
+  transcriptVideoUrl = videoUrl;
 });
 
 test("an enrolled student receives an uncached answer and has a bounded provider quota", async () => {

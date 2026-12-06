@@ -3,6 +3,7 @@ const { isObjectIdOrHexString } = require("mongoose");
 const { auth, isStudent } = require("../middlewares/auth");
 const Course = require("../models/Course");
 const Section = require("../models/Section");
+const SubSection = require("../models/SubSection");
 const LessonTranscript = require("../models/LessonTranscript");
 const { askLesson, MAX_QUESTION_LENGTH } = require("../services/lessonTutor");
 
@@ -13,7 +14,7 @@ const MAX_REQUESTS = 200;
 const MAX_IN_FLIGHT = 5;
 
 function createLessonTutorRouter({
-  course = Course, section = Section, transcript = LessonTranscript,
+  course = Course, section = Section, lesson = SubSection, transcript = LessonTranscript,
   generate = askLesson, middleware = [auth, isStudent],
 } = {}) {
   const router = express.Router();
@@ -30,16 +31,18 @@ function createLessonTutorRouter({
     const enrolled = await course.exists({
       _id: courseId, status: "Published", studentsEnrolled: req.user.userId, courseContent: sectionId,
     });
-    if (!enrolled || !await section.exists({ _id: sectionId, subSection: lessonId })) {
+    const currentLesson = enrolled && await lesson.findOne({ _id: lessonId }, "videoUrl").lean();
+    if (!enrolled || !await section.exists({ _id: sectionId, subSection: lessonId }) || !currentLesson?.videoUrl) {
       return res.status(404).json({ message: "Lesson unavailable." });
     }
+    res.locals.transcriptFilter = { lessonId, sourceVideoUrl: currentLesson.videoUrl };
     res.set("Cache-Control", "no-store");
     next();
   }
 
   router.get(PATH, ...middleware, authorizeLesson, async (req, res) => {
     const ready = Boolean(process.env.OPENAI_API_KEY
-      && await transcript.exists({ lessonId: req.params.lessonId }));
+      && await transcript.exists(res.locals.transcriptFilter));
     res.json({ ready });
   });
 
@@ -51,7 +54,7 @@ function createLessonTutorRouter({
     if (!process.env.OPENAI_API_KEY) {
       return res.status(503).json({ message: "The lesson tutor is unavailable." });
     }
-    const source = await transcript.findOne({ lessonId: req.params.lessonId }, "passages").lean();
+    const source = await transcript.findOne(res.locals.transcriptFilter, "passages").lean();
     if (!source?.passages?.length) {
       return res.status(404).json({ message: "This lesson has no transcript." });
     }

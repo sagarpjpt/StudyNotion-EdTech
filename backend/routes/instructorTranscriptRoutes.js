@@ -21,23 +21,30 @@ function createInstructorTranscriptRouter() {
     }
 
     if (!await Course.exists({ _id: courseId, instructor, courseContent: sectionId }) ||
-        !await Section.exists({ _id: sectionId, subSection: lessonId }) ||
-        !await SubSection.exists({ _id: lessonId })) {
+        !await Section.exists({ _id: sectionId, subSection: lessonId })) {
       return res.status(404).json({ message: "Lesson unavailable." });
     }
+    const lesson = await SubSection.findOne({ _id: lessonId }, "videoUrl").lean();
+    if (!lesson?.videoUrl) return res.status(404).json({ message: "Lesson unavailable." });
+    res.locals.videoUrl = lesson.videoUrl;
     return next();
   }
 
   router.get(PATH, auth, isInstructor, requireOwnedLesson, async (req, res) => {
-    const transcript = await LessonTranscript.findOne({ lessonId: req.params.lessonId }, "passages").lean();
-    res.json({ passages: transcript?.passages ?? [] });
+    const transcript = await LessonTranscript.findOne(
+      { lessonId: req.params.lessonId }, "passages sourceVideoUrl"
+    ).lean();
+    res.json({
+      passages: transcript?.passages ?? [],
+      approvedForCurrentVideo: Boolean(transcript?.sourceVideoUrl === res.locals.videoUrl),
+    });
   });
 
   router.put(PATH, auth, isInstructor, requireOwnedLesson, async (req, res) => {
     const { lessonId } = req.params;
     let source;
     try {
-      source = await prepareTranscript(lessonId, req.body?.passages);
+      source = await prepareTranscript(lessonId, res.locals.videoUrl, req.body?.passages);
     } catch (error) {
       if (!(error instanceof TypeError) && error.name !== "ValidationError") throw error;
       return res.status(400).json({
@@ -48,10 +55,14 @@ function createInstructorTranscriptRouter() {
     await LessonTranscript.init();
     await LessonTranscript.updateOne(
       { lessonId },
-      { $set: { passages: source.passages, approvedBy: req.user.userId } },
+      { $set: {
+        passages: source.passages,
+        sourceVideoUrl: source.sourceVideoUrl,
+        approvedBy: req.user.userId,
+      } },
       { upsert: true }
     );
-    res.json({ passages: source.passages });
+    res.json({ passages: source.passages, approvedForCurrentVideo: true });
   });
 
   router.delete(PATH, auth, isInstructor, requireOwnedLesson, async (req, res) => {

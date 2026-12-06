@@ -11,11 +11,16 @@ async function main() {
     throw new Error("Usage: node scripts/import-lesson-transcript.js <lesson-id> <approved-transcript.json>");
   }
   const passages = JSON.parse(await readFile(file, "utf8"));
-  const source = await prepareTranscript(lessonId, passages);
   await mongoose.connect(getMongoUrl());
-  if (!await Lesson.exists({ _id: lessonId })) throw new Error("Lesson does not exist.");
+  const lesson = await Lesson.findById(lessonId).select("videoUrl").lean();
+  if (!lesson?.videoUrl) throw new Error("Lesson does not exist or has no recording.");
+  const source = await prepareTranscript(lessonId, lesson.videoUrl, passages);
   await Transcript.init();
-  await Transcript.updateOne({ lessonId }, { $set: { passages: source.passages }, $unset: { approvedBy: "" } }, { upsert: true });
+  await Transcript.updateOne(
+    { lessonId },
+    { $set: { passages: source.passages, sourceVideoUrl: source.sourceVideoUrl }, $unset: { approvedBy: "" } },
+    { upsert: true }
+  );
   console.log(`Imported ${source.passages.length} passages.`);
 }
 
