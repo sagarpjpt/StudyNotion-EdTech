@@ -9,6 +9,7 @@ const schema = new mongoose.Schema({
   lessonId: {
     type: mongoose.Schema.Types.ObjectId, ref: "SubSection", required: true, unique: true,
   },
+  approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
   passages: {
     type: [passageSchema],
     required: true,
