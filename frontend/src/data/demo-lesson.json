@@ -1,0 +1,29 @@
+[
+  {
+    "startSeconds": 0,
+    "endSeconds": 12,
+    "title": "The retry problem",
+    "detail": ["Payment received", "Response lost", "Client retries"],
+    "text": "Imagine a customer pays for a course. The server records the payment, but the response gets lost. The client tries again. Without a way to recognize the same operation, the server could record it twice.",
+    "question": "Why can a retry create a duplicate?",
+    "answer": "The first request can succeed even though the client never sees its response. The retry then looks like a new operation to a server that has no way to recognize it."
+  },
+  {
+    "startSeconds": 12,
+    "endSeconds": 25,
+    "title": "One key per operation",
+    "detail": ["First attempt → key A", "Retry → key A", "New purchase → key B"],
+    "text": "The client creates an idempotency key before the first attempt. It sends the same key on retries of that operation. The server can use the key to recognize the original request and return its saved result.",
+    "question": "What key should the client send on retry?",
+    "answer": "Reuse the original idempotency key. A different purchase gets a new key."
+  },
+  {
+    "startSeconds": 25,
+    "endSeconds": 39,
+    "title": "Make the claim atomic",
+    "detail": ["Same key + same request → replay", "Same key + altered request → reject"],
+    "text": "Two retries can arrive together. For an effect inside one database, claim the key using a unique constraint and commit that claim with the effect and stored result in one transaction. Reject the same key with a changed request.",
+    "question": "How do simultaneous retries avoid duplicates?",
+    "answer": "A database uniqueness constraint lets one request claim the key. For an effect in that same database, commit the claim, effect, and stored result together."
+  }
+]

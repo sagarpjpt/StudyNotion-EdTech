@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/demo/lesson",
+      "destination": "/index.html"
+    }
+  ]
+}

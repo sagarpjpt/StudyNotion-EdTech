@@ -9,6 +9,7 @@ import { course_sections } from "../../../../../services/apis";
 import { setCourse } from "../../../../../redux/slices/courseSlice";
 import IconBtn from "../../../../common/IconBtn";
 import Upload from "../Upload";
+import LessonTranscriptEditor from "./LessonTranscriptEditor";
 import Spinner from "../../../../common/Spinner";
 
 export default function SubSectionModal({
@@ -28,6 +29,7 @@ export default function SubSectionModal({
 
   const dispatch = useDispatch();
   const [loading, setLoading] = useState(false);
+  const [showTranscript, setShowTranscript] = useState(false);
   const { course } = useSelector((state) => state.course);
 
   useEffect(() => {
@@ -43,7 +45,7 @@ export default function SubSectionModal({
       setValue("lectureVideo", "");
       setValue("lectureTime", "");
     }
-  }, [modalData, view, edit]);
+  }, [modalData, view, edit, setValue]);
 
   const isFormUpdated = () => {
     const currentValues = getValues();
@@ -276,6 +278,17 @@ export default function SubSectionModal({
             </div>
           )}
         </form>
+        {edit && course?._id && modalData.sectionId && (
+          <>
+            <button type="button" aria-expanded={showTranscript} onClick={() => setShowTranscript((open) => !open)}
+              className="mx-8 mb-5 text-sm font-medium text-yellow-50">
+              {showTranscript ? "Hide tutor transcript" : "Manage tutor transcript"}
+            </button>
+            {showTranscript && (
+              <LessonTranscriptEditor key={modalData._id} courseId={course._id} sectionId={modalData.sectionId} lessonId={modalData._id} />
+            )}
+          </>
+        )}
       </div>
     </div>
   );

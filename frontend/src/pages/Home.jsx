@@ -42,12 +42,11 @@ const Home = () => {
 
         {/* button div */}
         <div className="flex flex-row gap-7 mt-8">
-          <CTAButton active={true} linkto={"/signup"}>
-            Learn More
-            {/* it's children of this component */}
+          <CTAButton active={true} linkto="/demo/lesson">
+            Try a sample lesson
           </CTAButton>
-          <CTAButton active={false} linkto={"/signup"}>
-            Book a Demo
+          <CTAButton active={false} linkto="/contact">
+            Discuss a course pilot
           </CTAButton>
         </div>
 
