@@ -5,7 +5,7 @@ export default function LessonTranscriptEditor({ courseId, sectionId, lessonId }
   const fieldId = useId();
   const endpoint = `${import.meta.env.VITE_BACKEND_URL}/api/v1/instructor-transcripts/${courseId}/sections/${sectionId}/lessons/${lessonId}`;
   const [draft, setDraft] = useState("");
-  const [approved, setApproved] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -15,7 +15,7 @@ export default function LessonTranscriptEditor({ courseId, sectionId, lessonId }
     let active = true;
     apiConnector("GET", endpoint).then(({ data }) => {
       if (!active) return;
-      setApproved(data.approvedForCurrentVideo);
+      setSaved(data.passages.length > 0);
       setDraft(data.passages.length ? JSON.stringify(data.passages, null, 2) : "");
       if (data.passages.length && !data.approvedForCurrentVideo) {
         setNotice("This transcript belongs to an earlier recording. Review and approve it for the current video.");
@@ -43,7 +43,7 @@ export default function LessonTranscriptEditor({ courseId, sectionId, lessonId }
     try {
       const { data } = await apiConnector("PUT", endpoint, { passages });
       setDraft(JSON.stringify(data.passages, null, 2));
-      setApproved(data.approvedForCurrentVideo);
+      setSaved(true);
       setNotice("Transcript approved for the lesson tutor.");
     } catch (err) {
       setError(err.response?.data?.message || "Could not approve the transcript.");
@@ -58,7 +58,7 @@ export default function LessonTranscriptEditor({ courseId, sectionId, lessonId }
     setNotice("");
     try {
       await apiConnector("DELETE", endpoint);
-      setApproved(false);
+      setSaved(false);
       setNotice("Transcript withdrawn. You can still edit or copy the text below.");
     } catch (err) {
       setError(err.response?.data?.message || "Could not withdraw the transcript.");
@@ -92,7 +92,7 @@ export default function LessonTranscriptEditor({ courseId, sectionId, lessonId }
               className="rounded-md bg-yellow-50 px-4 py-2 font-medium text-richblack-900 disabled:opacity-50">
               Approve for tutor
             </button>
-            {approved && (
+            {saved && (
               <button type="button" onClick={withdraw} disabled={busy}
                 className="rounded-md border border-richblack-500 px-4 py-2 text-richblack-5 disabled:opacity-50">
                 Withdraw transcript
