@@ -54,19 +54,20 @@ export default function LessonTutor({ courseId, sectionId, lessonId, onSeek }) {
   }
 
   return (
-    <section className="lesson-tutor lesson-tutor--enrolled" aria-labelledby={titleId}>
-      <h2 id={titleId}>Ask this lesson</h2>
-      <p>The AI tutor uses this lesson’s transcript. Check its answers against the cited clips.</p>
-      <form onSubmit={ask}>
-        <label htmlFor={inputId}>Your question</label>
+    <section className="lesson-tutor mb-6 rounded-lg border border-richblack-700 bg-richblack-800 p-4 font-inter text-richblack-5 sm:p-5" aria-labelledby={titleId}>
+      <h2 id={titleId} className="text-xl font-semibold">Ask this lesson</h2>
+      <p className="mt-2 text-sm text-richblack-100">The AI tutor uses this lesson’s transcript. Check its answers against the cited clips.</p>
+      <form className="mt-4 grid gap-2" onSubmit={ask}>
+        <label className="text-sm font-medium" htmlFor={inputId}>Your question</label>
         <textarea id={inputId} rows={2} maxLength={500} value={question}
+          className="rounded-md border border-richblack-500 bg-richblack-700 p-3 text-sm"
           onChange={(event) => setQuestion(event.target.value)} required />
-        <button className="lesson-action" type="submit" disabled={!question.trim() || pending}>
+        <button className="cursor-pointer justify-self-start rounded-md bg-yellow-50 px-4 py-2 text-sm font-semibold text-richblack-900 disabled:cursor-default disabled:opacity-60" type="submit" disabled={!question.trim() || pending}>
           {pending ? "Reading transcript…" : "Ask the tutor"}
         </button>
       </form>
       <div aria-live="polite" aria-busy={pending}>
-        {error && <p>{error}</p>}
+        {error && <p className="mt-3 text-sm text-pink-200">{error}</p>}
         <LessonAnswer response={response} onSeek={onSeek} />
       </div>
     </section>
