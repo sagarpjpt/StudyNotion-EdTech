@@ -4,7 +4,7 @@ const router = express.Router();
 // import controllers fn
 const {createCategory, getAllCategory, categoryPageDetails} = require('../controllers/Category');
 const { auth, isAdmin, isInstructor, isStudent } = require('../middlewares/auth');
-const { createCourse, editCourse, deleteCourse, getAllCourses, getCourseDetails, getAllCoursesOfInstructor, getStudentEnrolledCourses, getCourseProgress } = require('../controllers/Course');
+const { createCourse, editCourse, deleteCourse, getAllCourses, getCourseDetails, getLearnCourseDetails, getEditCourseDetails, getAllCoursesOfInstructor, getStudentEnrolledCourses, getCourseProgress } = require('../controllers/Course');
 const { createSection, updateSection, deleteSection } = require('../controllers/Section');
 const {createSubSection, deleteSubSection, updateSubSection, markLectureCompleted} = require('../controllers/SubSection');
 const { createRatingAndReview, getAverageRating, getAllRatingsAndReviews, getAllRatingsAndReviewsByCourseId } = require('../controllers/RatingAndReview');
@@ -29,6 +29,8 @@ router.delete('/delete-course', auth, isInstructor, deleteCourse)
 
 // router to get course details
 router.get('/course/:courseId', getCourseDetails);
+router.get('/course/:courseId/learn', auth, isStudent, getLearnCourseDetails);
+router.get('/course/:courseId/edit', auth, isInstructor, getEditCourseDetails);
 
 // router to get all courses
 router.get('/get-all-courses', auth, getAllCourses);

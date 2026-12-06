@@ -6,6 +6,8 @@ export const courses = {
     GET_INSTRUCTOR_COURSES: BASE_URL + '/api/v1/courses/instructor-courses-details',
     DELETE_COURSE: BASE_URL + '/api/v1/courses/delete-course',
     GET_COURSE_DETAILS: BASE_URL + '/api/v1/courses/course/', // :courseId is to be added
+    GET_LEARNING_COURSE: (id) => BASE_URL + `/api/v1/courses/course/${id}/learn`,
+    GET_EDITABLE_COURSE: (id) => BASE_URL + `/api/v1/courses/course/${id}/edit`,
     GET_STUDENT_ENROLLED_COURSES: BASE_URL + '/api/v1/courses/student-enrolled-courses',
     GET_COURSE_PROGRESS: BASE_URL + '/api/v1/courses/course-progress/' // add courseId
 }

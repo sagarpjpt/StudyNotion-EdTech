@@ -1,3 +1,4 @@
+const { isObjectIdOrHexString } = require("mongoose");
 const Course = require("../models/Course");
 const Tag = require("../models/Category");
 const User = require("../models/User");
@@ -273,51 +274,55 @@ exports.getAllCourses = async (req, res) => {
   }
 };
 
-// get course details by id
-exports.getCourseDetails = async (req, res) => {
-  try {
-    // fetch courseId from params
+function courseDetails(visibility) {
+  return async (req, res) => {
     const { courseId } = req.params;
-
-    // validate courseId
-    const course = await Course.findById(courseId);
-    if (!course) {
-      return res.status(404).json({
-        success: false,
-        message: "Course not found",
-      });
+    const userId = req.user?.userId;
+    if (visibility !== "catalog") res.set("Cache-Control", "private, no-store");
+    if (!isObjectIdOrHexString(courseId) ||
+        (visibility !== "catalog" && !isObjectIdOrHexString(userId))) {
+      return res.status(400).json({ success: false, message: "Invalid course reference." });
     }
 
-    // populate everything in course schema
-    const fullCourseDetails = await Course.findById(courseId)
-      .populate({
-        path: "instructor",
-        populate: { path: "additionalDetails" },
-      })
-      .populate({
-        path: "courseContent",
-        populate: { path: "subSection" },
-      })
-      .populate("category")
-      .populate({
-        path: "ratingAndReviews",
-        populate: { path: "user", select: "firstName lastName" },
-      })
-      .exec();
+    const filter = { _id: courseId };
+    if (visibility === "edit") filter.instructor = userId;
+    else filter.status = "Published";
+    if (visibility === "learn") filter.studentsEnrolled = userId;
 
-    // return response
-    return res.status(200).json({
-      success: true,
-      message: "Course details fetched successfully",
-      course: fullCourseDetails,
-    });
-  } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: "Internal Server Error: " + error.message,
-    });
-  }
-};
+    try {
+      const course = await Course.findOne(filter)
+        .populate({
+          path: "instructor",
+          select: "firstName lastName image additionalDetails",
+          populate: { path: "additionalDetails", select: "about" },
+        })
+        .populate({
+          path: "courseContent",
+          populate: {
+            path: "subSection",
+            select: visibility === "catalog" ? "title timeDuration description" : "title timeDuration description videoUrl",
+          },
+        })
+        .populate("category")
+        .populate({
+          path: "ratingAndReviews",
+          populate: { path: "user", select: "firstName lastName" },
+        })
+        .exec();
+
+      if (!course) {
+        return res.status(404).json({ success: false, message: "Course not found" });
+      }
+      return res.status(200).json({ success: true, message: "Course details fetched successfully", course });
+    } catch {
+      return res.status(500).json({ success: false, message: "Could not load course details." });
+    }
+  };
+}
+
+exports.getCourseDetails = courseDetails("catalog");
+exports.getLearnCourseDetails = courseDetails("learn");
+exports.getEditCourseDetails = courseDetails("edit");
 
 // get all courses of instructor
 exports.getAllCoursesOfInstructor = async (req, res) => {
@@ -434,16 +439,18 @@ exports.deleteCourse = async (req, res) => {
 
 // get student enrolled courses
 exports.getStudentEnrolledCourses = async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
   try {
     const userId = req.user.userId;
 
-    // Fetch user & enrolled courses with deep population
+    // The dashboard needs the outline for duration, progress, and lesson links.
     const student = await User.findById(userId)
       .populate({
         path: "courses",
+        match: { status: "Published", studentsEnrolled: userId },
         populate: {
           path: "courseContent",
-          populate: { path: "subSection" },
+          populate: { path: "subSection", select: "title timeDuration" },
         },
       })
       .exec();
