@@ -8,6 +8,7 @@ const { createCourse, editCourse, deleteCourse, getAllCourses, getCourseDetails,
 const { createSection, updateSection, deleteSection } = require('../controllers/Section');
 const {createSubSection, deleteSubSection, updateSubSection, markLectureCompleted} = require('../controllers/SubSection');
 const { createRatingAndReview, getAverageRating, getAllRatingsAndReviews, getAllRatingsAndReviewsByCourseId } = require('../controllers/RatingAndReview');
+const { requireOwnedLessonSection, requireOwnedLesson } = require('../middlewares/lessonOwnership');
 
 // route to create category
 router.post('/create-category', auth, isAdmin, createCategory);
@@ -52,13 +53,13 @@ router.put('/update-section', auth, isInstructor, updateSection);
 router.delete('/delete-section', auth, isInstructor, deleteSection);
 
 // router to create subsection
-router.post('/add-subsection', auth, isInstructor, createSubSection);
+router.post('/add-subsection', auth, isInstructor, requireOwnedLessonSection, createSubSection);
 
 // router to update subsection
-router.put('/update-subsection', auth, isInstructor, updateSubSection);
+router.put('/update-subsection', auth, isInstructor, requireOwnedLesson, updateSubSection);
 
 // router to delete subsection
-router.delete('/delete-subsection', auth, isInstructor, deleteSubSection);
+router.delete('/delete-subsection', auth, isInstructor, requireOwnedLesson, deleteSubSection);
 
 // router to mark subsection/lecture as completed
 router.post('/mark-completed', auth, isStudent, markLectureCompleted)
