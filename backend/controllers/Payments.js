@@ -3,7 +3,7 @@ const { instance } = require("../config/razorpay");
 const Course = require("../models/Course");
 const User = require("../models/User");
 const mailSender = require("../utils/mailSender");
-const Payment = require("../models/Payment");
+const { fulfillCapturedPayment } = require("../services/capturedPayment");
 const {
   courseEnrollmentEmail,
 } = require("../mail/templates/courseEnrollmentEmail");
@@ -102,102 +102,82 @@ exports.capturePayment = async (req, res) => {
 
 exports.verifySignature = async (req, res) => {
   try {
-    console.log("RAW BODY:", req.body);
     const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
+    if (!webhookSecret) {
+      return res.status(503).json({ success: false, message: "Webhook verification unavailable" });
+    }
+
     const signature = req.headers["x-razorpay-signature"];
-
-    const digest = crypto
-      .createHmac("sha256", webhookSecret)
-      .update(req.body) //raw buffer
-      .digest("hex");
-
-    if (digest !== signature) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Invalid signature" });
+    if (!Buffer.isBuffer(req.body) || typeof signature !== "string" || !/^[0-9a-f]{64}$/i.test(signature)) {
+      return res.status(400).json({ success: false, message: "Invalid signature" });
     }
 
-    // Convert raw buffer to JSON
-    const body = JSON.parse(req.body.toString("utf8"));
-    console.log("EVENT RECEIVED:", body.event);
-
-    const event = body.event;
-    if (event !== "payment.captured") {
-      return res
-        .status(200)
-        .json({ success: true, message: `Ignored event: ${event}` });
+    const digest = crypto.createHmac("sha256", webhookSecret).update(req.body).digest();
+    if (!crypto.timingSafeEqual(digest, Buffer.from(signature, "hex"))) {
+      return res.status(400).json({ success: false, message: "Invalid signature" });
     }
 
-    // Extract payment entity
-    const paymentEntity = body.payload.payment.entity;
+    let body;
+    try {
+      body = JSON.parse(req.body.toString("utf8"));
+    } catch {
+      return res.status(400).json({ success: false, message: "Invalid webhook payload" });
+    }
 
-    const notes = paymentEntity.notes || {};
-    const userId = notes.userId;
-    const courseIds = JSON.parse(notes.courseIds || "[]");
+    if (body?.event !== "payment.captured") {
+      return res.status(200).json({ success: true, message: "Ignored event" });
+    }
 
-    const user = await User.findById(userId);
-    if (!user)
-      return res
-        .status(404)
-        .json({ success: false, message: "User not found" });
+    const paymentEntity = body.payload?.payment?.entity;
+    const notes = paymentEntity?.notes;
+    const isId = (value) => typeof value === "string" && /^[0-9a-f]{24}$/i.test(value);
+    let courseIds;
+    try {
+      courseIds = JSON.parse(notes?.courseIds);
+    } catch {
+      return res.status(400).json({ success: false, message: "Invalid enrollment details" });
+    }
+    if (!isId(notes?.userId) || !Array.isArray(courseIds) || !courseIds.length || !courseIds.every(isId) ||
+        typeof paymentEntity.id !== "string" || !paymentEntity.id ||
+        typeof paymentEntity.order_id !== "string" || !paymentEntity.order_id ||
+        !Number.isSafeInteger(paymentEntity.amount) || paymentEntity.amount <= 0) {
+      return res.status(400).json({ success: false, message: "Invalid enrollment details" });
+    }
 
-    // SAVE PAYMENT RECORD IN DB
-    const paymentRecord = await Payment.create({
+    const result = await fulfillCapturedPayment({
       razorpayPaymentId: paymentEntity.id,
       razorpayOrderId: paymentEntity.order_id,
       razorpaySignature: signature,
       amount: paymentEntity.amount,
       currency: paymentEntity.currency,
-      userId: userId,
-      courseIds: courseIds,
-      status: paymentEntity.status || "captured",
+      userId: notes.userId,
+      courseIds: [...new Set(courseIds.map((id) => id.toLowerCase()))],
+      status: "captured",
     });
+    if (!result) {
+      return res.status(404).json({ success: false, message: "Student account unavailable" });
+    }
 
-    console.log("Payment Saved:", paymentRecord);
-
-    // sending payment success email
-    await mailSender(
-      user.email,
-      "Payment Successful - StudyNotion",
-      paymentSuccess(
-        paymentEntity.amount / 100, // convert paise to rs
-        paymentEntity.id, // paymentId
-        paymentEntity.order_id, // orderId
-        user.firstName,
-        user.lastName
-      )
-    );
-
-    // Enroll user in each course
-    for (const cId of courseIds) {
-      if (!user.courses.includes(cId)) {
-        user.courses.push(cId);
-      }
-
-      const course = await Course.findById(cId);
-      if (course && !course.studentsEnrolled.includes(userId)) {
-        course.studentsEnrolled.push(userId);
-        await course.save();
-
-        const emailResponse = await mailSender(
+    // Notify outside the transaction. A retry can repair membership without sending another email.
+    const { user, newCourses } = result;
+    if (newCourses.length) {
+      await Promise.allSettled([
+        Promise.resolve().then(() => mailSender(
+          user.email,
+          "Payment Successful - StudyNotion",
+          paymentSuccess(paymentEntity.amount / 100, paymentEntity.id, paymentEntity.order_id, user.firstName, user.lastName)
+        )),
+        ...newCourses.map((course) => Promise.resolve().then(() => mailSender(
           user.email,
           "Congratulations! You've been enrolled in a new course",
           courseEnrollmentEmail(course.courseName, user.firstName)
-        );
-      }
+        ))),
+      ]);
     }
 
-    await user.save();
-
-    return res.status(200).json({
-      success: true,
-      message: "Payment verified, saved & user enrolled",
-    });
+    return res.status(200).json({ success: true, message: "Payment verified, saved & user enrolled" });
   } catch (error) {
-    console.error("Webhook error:", error);
-    return res.status(500).json({
-      success: false,
-      message: "Internal Server Error: " + error.message,
-    });
+    console.error("Could not fulfill captured payment", { code: error.code, name: error.name });
+    return res.status(500).json({ success: false, message: "Could not fulfill captured payment" });
   }
 };
