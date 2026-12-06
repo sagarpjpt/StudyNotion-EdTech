@@ -1,6 +1,15 @@
 const Tag = require("../models/Category");
 const Course = require("../models/Course");
 
+const CATALOG_COURSE_FIELDS = "courseName thumbnail price ratingAndReviews instructor";
+const CATALOG_INSTRUCTOR_FIELDS = "firstName lastName";
+const CATALOG_COURSES = {
+  path: "course",
+  match: { status: "Published" },
+  select: CATALOG_COURSE_FIELDS,
+  populate: { path: "instructor", select: CATALOG_INSTRUCTOR_FIELDS },
+};
+
 // create category
 exports.createCategory = async (req, res) => {
   try {
@@ -36,7 +45,7 @@ exports.createCategory = async (req, res) => {
 exports.getAllCategory = async (req, res) => {
   try {
     // fetch all tags from db
-    const categories = await Tag.find();
+    const categories = await Tag.find().select("name description");
 
     // return response
     return res.status(200).json({
@@ -60,14 +69,8 @@ exports.categoryPageDetails = async (req, res) => {
 
     // get course details based on categoryId
     const categoryDetails = await Tag.findById(categoryId)
-      .populate({
-        path: "course",
-        match: { status: "Published"}, // only fetch published courses
-        populate: {
-          path: "instructor",
-          model: "User", // replace if your instructor model name is different
-        },
-      })
+      .select("name description course")
+      .populate(CATALOG_COURSES)
       .exec();
 
     // validate categoryDetails
@@ -80,21 +83,16 @@ exports.categoryPageDetails = async (req, res) => {
 
     // get courses for different categories
     const differentCategory = await Tag.find({ _id: { $ne: categoryId } }) // fetch all categories except current category
-      .populate({
-        path: "course",
-        match: { status: "Published"}, // only fetch published courses
-        populate: {
-          path: "instructor",
-          model: "User", // replace if your instructor model name is different
-        },
-      })
+      .select("name description course")
+      .populate(CATALOG_COURSES)
       .exec();
 
     // get top selling courses
     const courses = await Course.find({ status: "Published" }) // only fetch published courses
       .sort({ studentsEnrolled: -1 }) // sort by number of students enrolled in descending order
       .limit(10) // limit to top 10 courses
-      .populate("instructor")
+      .select(CATALOG_COURSE_FIELDS)
+      .populate("instructor", CATALOG_INSTRUCTOR_FIELDS)
       .exec();
 
     // return response
