@@ -1,3 +1,4 @@
+const { isObjectIdOrHexString } = require("mongoose");
 const { instance } = require("../config/razorpay");
 const Course = require("../models/Course");
 const User = require("../models/User");
@@ -11,58 +12,37 @@ const { paymentSuccess } = require("../mail/templates/paymentSuccess");
 
 exports.capturePayment = async (req, res) => {
   try {
-    // Accept either courseId (string) OR courseIds (array)
-    let { courseId, courseIds, userId } = req.body;
+    const { userId } = req.user;
+    const { courseId, courseIds } = req.body ?? {};
+    const selected = Array.isArray(courseIds) && courseIds.length > 0
+      ? courseIds
+      : [courseId];
 
-    // console.log("REQ BODY:", req.body);
-
-    if (!userId) {
-      return res
-        .status(400)
-        .json({ success: false, message: "userId is required" });
+    if (!isObjectIdOrHexString(userId)) {
+      return res.status(401).json({ success: false, message: "Invalid student session" });
     }
 
-    // normalize to array
-    let coursesArray = [];
-    if (courseIds && Array.isArray(courseIds) && courseIds.length > 0) {
-      coursesArray = courseIds;
-    } else if (courseId) {
-      coursesArray = [courseId];
-    } else {
-      return res
-        .status(400)
-        .json({ success: false, message: "courseId or courseIds required" });
+    if (!selected.every(isObjectIdOrHexString)) {
+      return res.status(400).json({ success: false, message: "Select valid courses to purchase" });
+    }
+    const selectedIds = [...new Set(selected.map((id) => id.toLowerCase()))];
+
+    const user = await User.findById(userId).select("accountType courses");
+    if (user?.accountType !== "Student") {
+      return res.status(403).json({ success: false, message: "Student account required" });
     }
 
-    // fetch courses and compute total
-    const courses = await Course.find({ _id: { $in: coursesArray } });
-    if (!courses || courses.length === 0) {
-      return res
-        .status(404)
-        .json({ success: false, message: "No valid courses found" });
+    const courses = await Course.find({ _id: { $in: selectedIds }, status: "Published" })
+      .select("courseName price thumbnail studentsEnrolled");
+    if (courses.length !== selectedIds.length) {
+      return res.status(404).json({ success: false, message: "One or more courses are unavailable" });
     }
 
-    // check for any missing ids
-    const foundIds = courses.map((c) => c._id.toString());
-    const missing = coursesArray.filter((id) => !foundIds.includes(id));
-    if (missing.length) {
-      return res.status(404).json({
-        success: false,
-        message: `Courses not found: ${missing.join(",")}`,
-      });
-    }
-
-    // validate user
-    const user = await User.findById(userId);
-    if (!user) {
-      return res
-        .status(404)
-        .json({ success: false, message: "User not found" });
-    }
-
-    // filter out courses user already enrolled in
-    const notEnrolledCourses = courses.filter(
-      (c) => !user.courses.includes(c._id.toString())
+    // Check both enrollment records to avoid charging a student again if they differ.
+    const existingCourses = new Set(user.courses.map(String));
+    const notEnrolledCourses = courses.filter((course) =>
+      !existingCourses.has(String(course._id)) &&
+      !course.studentsEnrolled.some((studentId) => String(studentId) === String(user._id))
     );
     if (notEnrolledCourses.length === 0) {
       return res.status(400).json({
@@ -73,16 +53,21 @@ exports.capturePayment = async (req, res) => {
 
     // compute total amount (INR paise)
     const totalAmount = notEnrolledCourses.reduce(
-      (sum, c) => sum + c.price * 100,
+      (sum, c) => sum + Math.round(c.price * 100),
       0
     );
+
+    if (!Number.isSafeInteger(totalAmount) || totalAmount < 100 ||
+        notEnrolledCourses.some(({ price }) => !Number.isFinite(price) || price < 0)) {
+      return res.status(400).json({ success: false, message: "Invalid course pricing for checkout" });
+    }
 
     const options = {
       amount: totalAmount,
       currency: "INR",
-      receipt: `receipt_order_${Math.floor(Math.random() * 1000000)}`,
+      receipt: crypto.randomUUID(),
       notes: {
-        userId: userId,
+        userId: String(user._id),
         // store course ids as JSON string
         courseIds: JSON.stringify(
           notEnrolledCourses.map((c) => c._id.toString())
@@ -107,10 +92,10 @@ exports.capturePayment = async (req, res) => {
       })),
     });
   } catch (error) {
-    console.error(error);
+    console.error("Unable to create checkout order", { code: error.code, status: error.statusCode });
     return res.status(500).json({
       success: false,
-      message: "Internal Server Error: " + error.message,
+      message: "Could not start checkout. Please try again.",
     });
   }
 };

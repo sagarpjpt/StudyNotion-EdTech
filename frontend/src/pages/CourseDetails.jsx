@@ -149,23 +149,15 @@ function CourseDetails() {
       return;
     }
 
-    try{
+    try {
+      const res = await apiConnector("POST", payment.CAPTURE, { courseId });
 
-      // console.log("Sending to backend:", {
-      //   courseId,
-      //   userId: loggedUser.userId
-      // });
-      const res = await apiConnector('POST', payment.CAPTURE, { courseId, userId: loggedUser.userId })
-
-      if(res?.data?.success) {
+      if (res?.data?.success) {
         openRazorpayCheckout(res.data, loggedUser, navigate);
       }
-    } catch {
-
+    } catch (error) {
+      toast.error(error?.response?.data?.message || "Could not start checkout.");
     }
-
-    // later you'll implement buyCourse
-    // console.log("Proceed to buy course");
   };
 
   // 
