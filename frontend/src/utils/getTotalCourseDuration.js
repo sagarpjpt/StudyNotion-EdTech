@@ -1,10 +1,10 @@
 export const getTotalCourseDuration = (course) => {
-  if (!course?.courseContent) return "0 sec";
+  if (!Array.isArray(course?.courseContent)) return "0 sec";
 
   let totalSeconds = 0;
 
   const parseTime = (timeStr) => {
-    if (!timeStr) return 0;
+    if (typeof timeStr !== "string" || !timeStr) return 0;
 
     const parts = timeStr.split(":").map(Number);
 
@@ -21,8 +21,9 @@ export const getTotalCourseDuration = (course) => {
 
   // Sum durations
   course.courseContent.forEach((section) => {
+    if (!Array.isArray(section?.subSection)) return;
     section.subSection.forEach((sub) => {
-      totalSeconds += parseTime(sub.timeDuration);
+      totalSeconds += parseTime(sub?.timeDuration);
     });
   });
 

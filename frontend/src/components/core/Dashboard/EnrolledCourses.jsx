@@ -1,16 +1,15 @@
 import { useEffect, useState } from "react";
 import ProgressBar from "@ramonak/react-progress-bar";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { toast } from "react-hot-toast";
 
 import { apiConnector } from "../../../services/apiConnector";
 import { courses } from "../../../services/apis";
 import { getTotalCourseDuration } from "../../../utils/getTotalCourseDuration";
 import Spinner from "../../common/Spinner";
-import IconBtn from "../../common/IconBtn";
+import { getEnrolledCoursePath } from "../../../utils/getEnrolledCoursePath";
 
 export default function EnrolledCourses() {
-  const navigate = useNavigate();
   const [enrolledCourses, setEnrolledCourses] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -67,8 +66,8 @@ export default function EnrolledCourses() {
             </div>
 
             {enrolledCourses.map((course, i, arr) => {
-              const firstSection = course.courseContent?.[i];
-              const firstLecture = firstSection?.subSection?.[i];
+              const coursePath = getEnrolledCoursePath(course);
+              const CourseTitle = coursePath ? Link : "div";
 
               return (
                 <div
@@ -78,17 +77,9 @@ export default function EnrolledCourses() {
                   key={course._id}
                 >
                   {/* Course Title + Image */}
-                  <div
-                    className="flex w-[45%] cursor-pointer items-center gap-4 px-5 py-3"
-                    onClick={() => {
-                      if (firstSection && firstLecture) {
-                        navigate(
-                          `/view-course/${course._id}/section/${firstSection._id}/sub-section/${firstLecture._id}`
-                        );
-                      } else {
-                        toast.error("This course has no content yet.");
-                      }
-                    }}
+                  <CourseTitle
+                    to={coursePath ?? undefined}
+                    className="flex w-[45%] items-center gap-4 px-5 py-3"
                   >
                     <img
                       src={course.thumbnail}
@@ -102,8 +93,11 @@ export default function EnrolledCourses() {
                           ? `${course.courseDescription.slice(0, 50)}...`
                           : course.courseDescription}
                       </p>
+                      {!coursePath && (
+                        <p className="text-xs text-richblack-300">No lessons available yet.</p>
+                      )}
                     </div>
-                  </div>
+                  </CourseTitle>
 
                   {/* Duration */}
                   <div className="w-1/4 px-2 py-3">
@@ -129,21 +123,11 @@ export default function EnrolledCourses() {
       <div className="block md:hidden">
         <div className="flex flex-col gap-6 md:hidden mt-6">
           {enrolledCourses.map((course) => {
-            const firstSection = course.courseContent?.[0];
-            const firstLecture = firstSection?.subSection?.[0];
+            const coursePath = getEnrolledCoursePath(course);
 
             return (
               <div
                 key={course._id}
-                onClick={() => {
-                  if (firstSection && firstLecture) {
-                    navigate(
-                      `/view-course/${course._id}/section/${firstSection._id}/sub-section/${firstLecture._id}`
-                    );
-                  } else {
-                    toast.error("This course has no content yet.");
-                  }
-                }}
                 className="bg-richblack-800 border border-richblack-700 rounded-xl p-4"
               >
                 {/* Thumbnail */}
@@ -185,14 +169,17 @@ export default function EnrolledCourses() {
                   </p>
                 </div>
                 
-                {/* btn to view courses */}
                 <div className="mt-3">
-                  <Link to={`/view-course/${course._id}/section/${firstSection._id}/sub-section/${firstLecture._id}`}>
-                    <IconBtn
-                      text="Start Learning"
-                      customClasses={"!py-2 !px-3 !text-sm"}
-                    />
-                  </Link>
+                  {coursePath ? (
+                    <Link
+                      to={coursePath}
+                      className="inline-block rounded-md bg-yellow-50 px-3 py-2 text-sm font-semibold text-richblack-900"
+                    >
+                      Start Learning
+                    </Link>
+                  ) : (
+                    <p className="text-xs text-richblack-300">No lessons available yet.</p>
+                  )}
                 </div>
               </div>
             );
