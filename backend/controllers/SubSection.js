@@ -103,13 +103,9 @@ exports.deleteSubSection = async (req, res) => {
 // update subsection
 exports.updateSubSection = async (req, res) => {
   try {
-    // fetch data from req
-    const { subSectionId, title, timeDuration, description } = req.body;
+    const { subSectionId, title, timeDuration, description } = req.body ?? {};
+    const videoFile = req.files?.videoFile;
 
-    // ✅ safely get video file (avoid crash when not provided)
-    const videoFile = req.files ? req.files.videoFile : null;
-
-    // validation
     if (!subSectionId || !title || !timeDuration || !description) {
       return res.status(400).json({
         success: false,
@@ -117,22 +113,26 @@ exports.updateSubSection = async (req, res) => {
       });
     }
 
-    // upload video to cloudinary if new video file is provided
-    let videoUrl = null;
+    const changes = { title, timeDuration, description };
     if (videoFile) {
-      const uploadedVideo = await uploadImageToCloudinary(
-        videoFile,
-        process.env.COURSE_VIDEO_FOLDER
-      );
-      videoUrl = uploadedVideo.url;
+      if (!videoFile.tempFilePath) {
+        return res.status(400).json({ success: false, message: "Select one video file" });
+      }
+      if (!await SubSection.exists({ _id: subSectionId })) {
+        return res.status(404).json({ success: false, message: "Lesson not found" });
+      }
+
+      const uploadedVideo = await uploadVideoToCloudinary(videoFile, process.env.COURSE_VIDEO_FOLDER);
+      if (!uploadedVideo.url) {
+        return res.status(502).json({ success: false, message: "Could not upload replacement video" });
+      }
+      changes.videoUrl = uploadedVideo.url;
     }
 
-    // update subsection
-    const updatedSubSection = await SubSection.findByIdAndUpdate(
-      subSectionId,
-      { title, timeDuration, description, ...(videoUrl && { videoUrl }) },
-      { new: true }
-    );
+    const updatedSubSection = await SubSection.findByIdAndUpdate(subSectionId, changes, { new: true });
+    if (!updatedSubSection) {
+      return res.status(404).json({ success: false, message: "Lesson not found" });
+    }
 
     // return response
     return res.status(200).json({
@@ -141,10 +141,8 @@ exports.updateSubSection = async (req, res) => {
       updatedSubSection,
     });
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: "Internal Server Error: " + error.message,
-    });
+    console.error("Error updating lesson:", error);
+    return res.status(500).json({ success: false, message: "Could not update lesson" });
   }
 };
 
