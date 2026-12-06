@@ -20,10 +20,8 @@ export default function CourseReviewModal({ setReviewModal }) {
     register,
     handleSubmit,
     setValue,
-    getValues,
-    watch,
     formState: { errors },
-  } = useForm();
+  } = useForm({ defaultValues: { courseExperience: "", courseRating: 0 } });
 
   // fetch user details
   useEffect(() => {
@@ -53,13 +51,6 @@ export default function CourseReviewModal({ setReviewModal }) {
     };
   }, []);
 
-  // initialize form defaults once
-  useEffect(() => {
-    setValue("courseExperience", "");
-    setValue("courseRating", 0);
-    setRatingLocal(0);
-  }, []);
-
   const ratingChanged = (newRating) => {
     setValue("courseRating", newRating);
     setRatingLocal(newRating);
@@ -82,21 +73,14 @@ export default function CourseReviewModal({ setReviewModal }) {
       toast.error("Course data is missing");
       return;
     }
-    if (!user?._id) {
-      toast.error("User data is missing");
-      return;
-    }
-
     try {
       setLoading(true);
 
       const payload = {
         courseId: courseEntireData._id,
-        userId: user._id,
-        rating: rating,
-        review: review,
+        rating,
+        review,
       };
-      // console.log("PAYLOAD SENT ===>", payload);
       const res = await apiConnector("POST", ratingReview.CREATE_RR, payload);
 
       if (res?.data?.success) {
@@ -107,7 +91,7 @@ export default function CourseReviewModal({ setReviewModal }) {
       }
     } catch (err) {
       console.error("submit review error:", err);
-      toast.error("User has already given review");
+      toast.error(err?.response?.data?.message || "Failed to add review");
     } finally {
       setLoading(false);
     }
