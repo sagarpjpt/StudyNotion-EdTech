@@ -97,7 +97,7 @@ test("the instructor can approve, reload, and withdraw a transcript", async () =
   reset();
   const beforeApproval = await request("GET");
   assert.deepEqual(await beforeApproval.json(), { passages: [], approvedForCurrentVideo: false });
-  const saved = await request("PUT", { data: { passages } });
+  const saved = await request("PUT", { data: { passages, reviewedVideoUrl: videoUrl } });
   assert.equal(saved.status, 200);
   assert.match(saved.headers.get("cache-control"), /no-store/);
   assert.deepEqual(await saved.json(), { passages, approvedForCurrentVideo: true });
@@ -133,6 +133,18 @@ test("a transcript approved for an earlier recording remains editable but is not
   assert.equal(writes, 0);
 });
 
+test("approval requires the same recording the instructor reviewed", async () => {
+  reset();
+  approved = { passages, sourceVideoUrl: videoUrl };
+  const draft = [{ startSeconds: 0, text: "Unrelated recording" }];
+  assert.equal((await request("PUT", { data: { passages: draft } })).status, 400);
+  assert.equal((await request("PUT", {
+    data: { passages: draft, reviewedVideoUrl: "https://cdn.example/old-lesson.mp4" },
+  })).status, 409);
+  assert.equal(writes, 0);
+  assert.deepEqual(approved, { passages, sourceVideoUrl: videoUrl });
+});
+
 test("malformed and out-of-order passages cannot replace an approved transcript", async () => {
   reset();
   approved = { passages, sourceVideoUrl: videoUrl };
@@ -143,7 +155,9 @@ test("malformed and out-of-order passages cannot replace an approved transcript"
     [{ startSeconds: 0, text: "x".repeat(1801) }],
     [...passages, { startSeconds: 60, text: "Duplicate timestamp" }],
   ]) {
-    assert.equal((await request("PUT", { data: { passages: invalid } })).status, 400);
+    assert.equal((await request("PUT", {
+      data: { passages: invalid, reviewedVideoUrl: videoUrl },
+    })).status, 400);
   }
   assert.equal(writes, 0);
   assert.deepEqual(approved, { passages, sourceVideoUrl: videoUrl });

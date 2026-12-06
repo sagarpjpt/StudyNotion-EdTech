@@ -285,7 +285,13 @@ export default function SubSectionModal({
               {showTranscript ? "Hide tutor transcript" : "Manage tutor transcript"}
             </button>
             {showTranscript && (
-              <LessonTranscriptEditor key={modalData._id} courseId={course._id} sectionId={modalData.sectionId} lessonId={modalData._id} />
+              <LessonTranscriptEditor
+                key={modalData._id}
+                courseId={course._id}
+                sectionId={modalData.sectionId}
+                lessonId={modalData._id}
+                reviewedVideoUrl={modalData.videoUrl}
+              />
             )}
           </>
         )}
