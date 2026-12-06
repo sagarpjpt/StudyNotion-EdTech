@@ -66,7 +66,7 @@ npm run dev --prefix frontend
 
 ## Enable the live lesson tutor
 
-Set `OPENAI_API_KEY` on the backend. The default is `gpt-4.1-mini`. In the course builder, edit a lesson and open **Manage tutor transcript**. Paste the reviewed transcript JSON and choose **Approve for tutor**. Use **Withdraw transcript** to stop serving it. Review and reapprove the transcript when replacing a recording.
+Set `OPENAI_API_KEY` on the backend. The default is `gpt-4.1-mini`. In the course builder, edit a lesson and open **Manage tutor transcript**. Paste the reviewed transcript JSON and choose **Approve for tutor**. Use **Withdraw transcript** to stop serving it. Approval is bound to the lesson's current video URL, so replacing a recording automatically disables the old transcript until an instructor reviews and approves it again.
 
 Operators can also import an approved file from the backend directory, including files too large for the course builder’s JSON request limit.
 

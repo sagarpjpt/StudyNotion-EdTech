@@ -7,9 +7,9 @@ function validatePassageInput(passages) {
   }
 }
 
-async function prepareTranscript(lessonId, passages) {
+async function prepareTranscript(lessonId, sourceVideoUrl, passages) {
   validatePassageInput(passages);
-  const source = new LessonTranscript({ lessonId, passages });
+  const source = new LessonTranscript({ lessonId, sourceVideoUrl, passages });
   await source.validate();
   return source;
 }

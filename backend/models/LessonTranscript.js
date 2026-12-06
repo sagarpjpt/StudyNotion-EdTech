@@ -10,6 +10,7 @@ const schema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId, ref: "SubSection", required: true, unique: true,
   },
   approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+  sourceVideoUrl: { type: String, required: true, trim: true },
   passages: {
     type: [passageSchema],
     required: true,

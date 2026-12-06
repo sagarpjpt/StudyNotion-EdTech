@@ -16,6 +16,7 @@ const lesson = "555555555555555555555555";
 const secret = "test-only-instructor-transcript-secret";
 const originalSecret = process.env.JWT_SECRET;
 const passages = [{ startSeconds: 0, text: "First passage" }, { startSeconds: 60, text: "Second passage" }];
+const videoUrl = "https://cdn.example/current-lesson.mp4";
 
 let server;
 let origin;
@@ -34,13 +35,14 @@ before(async (context) => {
     assert.deepEqual(filter, { _id: section, subSection: lesson });
     return lessonLinked ? { _id: section } : null;
   });
-  context.mock.method(SubSection, "exists", async (filter) => {
+  context.mock.method(SubSection, "findOne", (filter, select) => {
     assert.deepEqual(filter, { _id: lesson });
-    return { _id: lesson };
+    assert.equal(select, "videoUrl");
+    return { lean: async () => ({ videoUrl }) };
   });
   context.mock.method(Transcript, "findOne", (filter, select) => {
     assert.deepEqual(filter, { lessonId: lesson });
-    assert.equal(select, "passages");
+    assert.equal(select, "passages sourceVideoUrl");
     return { lean: async () => approved };
   });
   context.mock.method(Transcript, "init", async () => {});
@@ -48,8 +50,12 @@ before(async (context) => {
     assert.deepEqual(filter, { lessonId: lesson });
     assert.deepEqual(options, { upsert: true });
     assert.equal(update.$set.approvedBy, instructor);
+    assert.equal(update.$set.sourceVideoUrl, videoUrl);
     writes += 1;
-    approved = { passages: JSON.parse(JSON.stringify(update.$set.passages)) };
+    approved = {
+      passages: JSON.parse(JSON.stringify(update.$set.passages)),
+      sourceVideoUrl: update.$set.sourceVideoUrl,
+    };
   });
   context.mock.method(Transcript, "deleteOne", async (filter) => {
     assert.deepEqual(filter, { lessonId: lesson });
@@ -90,14 +96,14 @@ async function request(method, { data, actor = instructor, role = "Instructor" }
 test("the instructor can approve, reload, and withdraw a transcript", async () => {
   reset();
   const beforeApproval = await request("GET");
-  assert.deepEqual(await beforeApproval.json(), { passages: [] });
+  assert.deepEqual(await beforeApproval.json(), { passages: [], approvedForCurrentVideo: false });
   const saved = await request("PUT", { data: { passages } });
   assert.equal(saved.status, 200);
   assert.match(saved.headers.get("cache-control"), /no-store/);
-  assert.deepEqual(await saved.json(), { passages });
-  assert.deepEqual(await (await request("GET")).json(), { passages });
+  assert.deepEqual(await saved.json(), { passages, approvedForCurrentVideo: true });
+  assert.deepEqual(await (await request("GET")).json(), { passages, approvedForCurrentVideo: true });
   assert.equal((await request("DELETE")).status, 204);
-  assert.deepEqual(await (await request("GET")).json(), { passages: [] });
+  assert.deepEqual(await (await request("GET")).json(), { passages: [], approvedForCurrentVideo: false });
   assert.equal(writes, 2);
 });
 
@@ -117,9 +123,19 @@ test("a lesson must be linked to the section in the route", async () => {
   assert.equal(writes, 0);
 });
 
+test("a transcript approved for an earlier recording remains editable but is not current", async () => {
+  reset();
+  approved = { passages, sourceVideoUrl: "https://cdn.example/old-lesson.mp4" };
+  assert.deepEqual(await (await request("GET")).json(), {
+    passages,
+    approvedForCurrentVideo: false,
+  });
+  assert.equal(writes, 0);
+});
+
 test("malformed and out-of-order passages cannot replace an approved transcript", async () => {
   reset();
-  approved = { passages };
+  approved = { passages, sourceVideoUrl: videoUrl };
   for (const invalid of [
     [],
     [{ startSeconds: "0", text: "Invalid timestamp" }],
@@ -130,5 +146,5 @@ test("malformed and out-of-order passages cannot replace an approved transcript"
     assert.equal((await request("PUT", { data: { passages: invalid } })).status, 400);
   }
   assert.equal(writes, 0);
-  assert.deepEqual(approved, { passages });
+  assert.deepEqual(approved, { passages, sourceVideoUrl: videoUrl });
 });
